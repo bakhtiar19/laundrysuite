@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LaundrySuite Admin — Generator Token Lisensi</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 540px; margin: 2rem auto; padding: 0 1rem; background: #f8fafc; color: #0f172a; }
+      .card { background: #fff; padding: 1.25rem; border-radius: 16px; border: 1px solid #e2e8f0; margin-bottom: 1rem; }
+      label { display: block; font-size: 0.85rem; font-weight: 600; margin-top: 0.75rem; }
+      input, select, textarea { width: 100%; padding: 0.6rem; margin-top: 0.25rem; border-radius: 10px; border: 1px solid #cbd5e1; box-sizing: border-box; font-size: 0.95rem; }
+      button { margin-top: 1rem; width: 100%; padding: 0.75rem; border: none; border-radius: 12px; background: #0284c7; color: #fff; font-weight: 700; cursor: pointer; }
+      pre { background: #0f172a; color: #e2e8f0; padding: 0.85rem; border-radius: 10px; word-break: break-all; white-space: pre-wrap; font-size: 0.8rem; }
+    </style>
+  </head>
+  <body>
+    <h2>LaundrySuite — Penerbit Token Lisensi</h2>
+    <div class="card">
+      <label>Secret Key (Base64 Ed25519)</label>
+      <input id="secret" type="password" value="KNhyV6dzipKLemE3Brzx0GBI8jbLXIAcpgBn2l8U/9dUVLp6659bySAnw7j/RSR6ThlBgtV6l3NDq3jBefujCg==" />
+
+      <label>Paket Lisensi</label>
+      <select id="plan">
+        <option value="monthly">Bulanan (30 Hari)</option>
+        <option value="yearly">Tahunan (365 Hari)</option>
+        <option value="lifetime">Lifetime (Selamanya)</option>
+      </select>
+
+      <label>ID Perangkat (Opsional, mis. LS-A1B2C3D4)</label>
+      <input id="deviceId" placeholder="Kosongkan jika bebas perangkat" />
+
+      <button id="genBtn">Terbitkan Token</button>
+    </div>
+
+    <div class="card" id="outCard" style="display:none">
+      <strong>Token Siap Kirim:</strong>
+      <pre id="tokenOut"></pre>
+      <button id="copyBtn" type="button" style="background:#059669;margin-top:0.5rem">Salin Token</button>
+    </div>
+
+    <script type="module">
+      import nacl from 'https://esm.sh/tweetnacl@1.0.3';
+
+      const toB64Url = (u8) => {
+        let s = '';
+        for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]);
+        return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      };
+
+      document.getElementById('genBtn').addEventListener('click', () => {
+        const secretB64 = document.getElementById('secret').value.trim();
+        const plan = document.getElementById('plan').value;
+        const deviceId = document.getElementById('deviceId').value.trim();
+        const durations = { monthly: 30, yearly: 365, lifetime: 0 };
+
+        const payload = {
+          plan,
+          durationDays: durations[plan],
+          ...(deviceId ? { deviceId } : {}),
+          issuedAt: Date.now(),
+          tokenId: Math.random().toString(36).slice(2, 10) + Date.now().toString(36),
+        };
+
+        const payloadBytes = new TextEncoder().encode(JSON.stringify(payload));
+        const secretBytes = Uint8Array.from(atob(secretB64), (c) => c.charCodeAt(0));
+        const sigBytes = nacl.sign.detached(payloadBytes, secretBytes);
+        const token = `KL-${toB64Url(payloadBytes)}.${toB64Url(sigBytes)}`;
+
+        document.getElementById('tokenOut').textContent = token;
+        document.getElementById('outCard').style.display = 'block';
+      });
+
+      document.getElementById('copyBtn').addEventListener('click', async () => {
+        const token = document.getElementById('tokenOut').textContent;
+        await navigator.clipboard?.writeText(token);
+        const btn = document.getElementById('copyBtn');
+        btn.textContent = 'Tersalin!';
+        setTimeout(() => { btn.textContent = 'Salin Token'; }, 1500);
+      });
+    </script>
+  </body>
+</html>
